@@ -6,7 +6,44 @@ export type ProductMetadata = {
 
 export const DEFAULT_SIZES = ['S', 'M', 'L', 'XL', 'XXL', 'Free Size']
 
-const META_REGEX = /<!--BOUTIQUE_META:([\s\S]*?)-->/
+const META_START = '<!--BOUTIQUE_META:'
+const META_END = '-->'
+
+function extractProductMeta(rawDescription: string): string | null {
+  const start = rawDescription.indexOf(META_START)
+  if (start === -1) return null
+
+  const payloadStart = start + META_START.length
+  const end = rawDescription.indexOf(META_END, payloadStart)
+  if (end === -1) return null
+
+  return rawDescription.slice(payloadStart, end)
+}
+
+function stripProductMeta(rawDescription: string): string {
+  let cleanDescription = ''
+  let cursor = 0
+
+  while (cursor < rawDescription.length) {
+    const start = rawDescription.indexOf(META_START, cursor)
+    if (start === -1) {
+      cleanDescription += rawDescription.slice(cursor)
+      break
+    }
+
+    cleanDescription += rawDescription.slice(cursor, start)
+    const payloadStart = start + META_START.length
+    const end = rawDescription.indexOf(META_END, payloadStart)
+    if (end === -1) {
+      cleanDescription += rawDescription.slice(start)
+      break
+    }
+
+    cursor = end + META_END.length
+  }
+
+  return cleanDescription
+}
 
 export function parseProductDescription(rawDescription?: string | null): {
   cleanDescription: string
@@ -23,16 +60,16 @@ export function parseProductDescription(rawDescription?: string | null): {
     }
   }
 
-  const match = rawDescription.match(META_REGEX)
+  const encodedMeta = extractProductMeta(rawDescription)
   let meta: ProductMetadata = {
     hasFeedingZip: false,
     feedingZipPrice: 200,
     sizes: ['Free Size'],
   }
 
-  if (match && match[1]) {
+  if (encodedMeta) {
     try {
-      const parsed = JSON.parse(match[1])
+      const parsed = JSON.parse(encodedMeta)
       meta = {
         hasFeedingZip: Boolean(parsed.hasFeedingZip),
         feedingZipPrice: Number(parsed.feedingZipPrice) >= 0 ? Number(parsed.feedingZipPrice) : 200,
@@ -43,7 +80,7 @@ export function parseProductDescription(rawDescription?: string | null): {
     }
   }
 
-  const cleanDescription = rawDescription.replace(META_REGEX, '').trim()
+  const cleanDescription = stripProductMeta(rawDescription).trim()
 
   return { cleanDescription, meta }
 }
@@ -62,7 +99,7 @@ export function serializeProductDescription(
     sizes: meta.sizes && meta.sizes.length > 0 ? meta.sizes : ['Free Size'],
   }
 
-  const trimmedText = (cleanDescription || '').replace(META_REGEX, '').trim()
+  const trimmedText = stripProductMeta(cleanDescription || '').trim()
   return `${trimmedText}\n\n<!--BOUTIQUE_META:${JSON.stringify(metaObj)}-->`
 }
 
