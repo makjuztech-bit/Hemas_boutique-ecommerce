@@ -1,3 +1,5 @@
+const { randomInt } = require('node:crypto');
+
 const baseUrl = 'http://localhost:3000';
 
 async function run() {
@@ -61,7 +63,7 @@ async function run() {
   }
 
   // 5. Customer Registration API
-  const randomSuffix = Math.floor(Math.random() * 100000);
+  const randomSuffix = randomInt(100000);
   const testCustomer = {
     firstName: 'Priya',
     lastName: 'Raman',
